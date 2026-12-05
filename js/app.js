@@ -9,6 +9,7 @@
     activity: "Activity Log",
   };
   const view = $("#view");
+  let renderToken = 0; // lets us ignore a render if the user already navigated elsewhere
 
   const current = () => {
     const r = location.hash.replace("#/", "");
@@ -28,6 +29,7 @@
       .querySelectorAll("#nav a")
       .forEach((a) => a.classList.toggle("active", a.dataset.route === r));
     closeSidebar();
+
     const v = SF.Views && SF.Views[r];
     if (!v) {
       view.innerHTML = UI.empty(
@@ -37,17 +39,23 @@
       );
       return;
     }
-    try {
-      v.render(view);
-    } catch (err) {
-      console.error(err);
-      view.innerHTML = UI.empty("⚠️", "Something went wrong", err.message);
-      UI.toast(err.message, "error");
-    }
-    view.focus({ preventScroll: true });
+
+    const token = ++renderToken;
+    view.innerHTML = UI.loading(`Loading ${routes[r]}…`); // loading state on every page change
+    setTimeout(() => {
+      if (token !== renderToken) return; // user navigated away meanwhile
+      try {
+        v.render(view);
+      } catch (err) {
+        console.error(err);
+        view.innerHTML = UI.empty("⚠️", "Something went wrong", err.message);
+        UI.toast(err.message, "error");
+      }
+      view.focus({ preventScroll: true });
+    }, 300);
   }
 
-  // Theme 
+  // Theme (dark mode bonus)
   function setTheme(t) {
     document.documentElement.setAttribute("data-theme", t);
     $("#themeBtn").textContent = t === "dark" ? "☀️" : "🌙";
@@ -73,6 +81,20 @@
 
   function init() {
     initTheme();
+
+    // Global safety net: any uncaught error becomes a visible error message
+    window.addEventListener("error", (e) => {
+      if (e.message) UI.toast("Unexpected error: " + e.message, "error", 6000);
+    });
+    window.addEventListener("unhandledrejection", (e) => {
+      UI.toast(
+        "Unexpected error: " +
+          ((e.reason && e.reason.message) || "Something failed."),
+        "error",
+        6000,
+      );
+    });
+
     $("#menuBtn").onclick = () => {
       $("#sidebar").classList.add("open");
       $("#backdrop").classList.add("show");
@@ -97,7 +119,7 @@
       UI.toast("Saved data was corrupted and has been reset.", "error");
     if (!location.hash) location.hash = "#/dashboard";
     window.addEventListener("hashchange", render);
-    setTimeout(render, 350); // brief loading state
+    render();
   }
 
   document.addEventListener("DOMContentLoaded", init);

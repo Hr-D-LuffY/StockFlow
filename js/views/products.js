@@ -218,6 +218,7 @@ SF.Views.products = (() => {
   function importCSV(e) {
     const file = e.target.files[0];
     if (!file) return;
+    UI.toast("Reading file…", "info", 1500);
     const reader = new FileReader();
     reader.onload = () => {
       try {
